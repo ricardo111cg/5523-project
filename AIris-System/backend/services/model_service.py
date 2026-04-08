@@ -79,7 +79,7 @@ class ModelService:
                 self.yolo_model = YOLO(model_path)
             else:
                 # Try to download or use default
-                self.yolo_model = YOLO('yolo26s.pt')
+                self.yolo_model = YOLO(self.YOLO_MODEL_PATH)
             
             # Verify model is actually loaded by doing a test inference
             import numpy as np

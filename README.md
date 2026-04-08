@@ -1,372 +1,223 @@
-<div align="center">
+# AIris — 面向视障用户的交互式视觉辅助物品抓取系统
 
-![AIris Banner](./Documentation/Images/AIrisBantiny.png)
-
----
-
-**(pronounced: ai·ris | aɪ.rɪs)**
-
-![Status](https://img.shields.io/badge/Status-Active%20Development-blue?style=for-the-badge&logo=target) ![Course](https://img.shields.io/badge/Course-CSE%20499A/B-orange?style=for-the-badge&logo=graduation-cap) ![Focus](https://img.shields.io/badge/Focus-Accessibility%20Technology-green?style=for-the-badge&logo=eye) ![AI](https://img.shields.io/badge/AI-Multimodal%20Vision-purple?style=for-the-badge&logo=brain)
-
-### AI-Powered Vision Assistant for the Visually Impaired
-*"AI That Opens Eyes"*
-
-[![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=flat&logo=python&logoColor=white)](https://python.org) [![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com) [![React](https://img.shields.io/badge/React-61DAFB?style=flat&logo=react&logoColor=black)](https://react.dev) [![ESP32](https://img.shields.io/badge/ESP32-E7352C?style=flat&logo=espressif&logoColor=white)](https://espressif.com) [![License](https://img.shields.io/badge/License-MIT-brightgreen?style=flat)](LICENSE)
+> COMP5523 计算机视觉与图像处理 | 课程项目
 
 ---
 
-</div>
+## 项目简介
 
-> [!NOTE]
-> This project is under active development. The **core software is complete and tested**.
-> Core software complete. Custom ESP32-CAM with casing designed. Optional hardware accessories in progress.
->
-> **Expected Completion: December 2025**
+**AIris** 是一套基于计算机视觉的实时交互式物品抓取辅助系统，专为视障用户设计。用户通过语音说出目标物品名称（如「帮我拿水瓶」），系统即可通过摄像头实时识别物品位置、追踪用户手部，并以连续语音指令（向左移动…向前伸…停止）引导用户手部安全抵达目标物品。
 
----
+### 核心功能
 
-<div align="center">
+| 功能 | 说明 |
+|------|------|
+| **物体检测** | YOLOv8s 实时检测，覆盖80类日常物品，CPU推理 30~50ms |
+| **手部追踪** | MediaPipe Hands 实时追踪21关键点骨架 |
+| **空间引导** | 计算手部与物品的2D方向 + 伪3D深度，生成左/右/上/下/前/后指令 |
+| **语音交互** | Whisper 离线语音识别 + gTTS 实时语音播报，全程免手动操作 |
+| **自适应反馈** | 用户报告失败时自动调整阈值，重新引导 |
 
-## ✨ What is AIris?
+### 示例交互
 
-</div>
+```
+用户（语音）："帮我拿水瓶。"
 
-**AIris** is a wearable AI assistant that helps visually impaired users **find objects** and **understand their surroundings** through real-time audio feedback. Unlike passive description tools, AIris provides **active guidance** — it doesn't just tell you what's there, it helps you reach it.
-
-<div align="center">
-
-### 🎯 Two Powerful Modes
-
-</div>
-
-<table>
-<tr>
-<td width="50%" align="center">
-
-### **Active Guidance** ✅
-*"Find my water bottle"*
-
-Detects the object, tracks your hand, and guides you with audio until you touch it.
-
-**Status: Working**
-
-</td>
-<td width="50%" align="center">
-
-### **Scene Description** 🔄
-*Continuous awareness*
-
-Analyzes your environment and describes what's around you with safety alerts.
-
-**Status: Testing**
-
-</td>
-</tr>
-</table>
-
----
-
-<div align="center">
-
-## 🏗️ System Architecture
-
-### System Architecture
-
-```mermaid
-graph TB
-    subgraph "💻 Computer/Server"
-        E[⚡ FastAPI<br/>Backend]
-        F[🧠 AI Models<br/>YOLO26 • MediaPipe • BLIP]
-        G[💬 Groq LLM<br/>Llama 3]
-        H[🌐 React<br/>Frontend]
-        I[📧 Email Service<br/>Guardian Alerts]
-        J[📷 Built-in<br/>Webcam/Mic]
-    end
-    
-    subgraph "🔌 Optional Accessories"
-        A[📷 ESP32-CAM<br/>WiFi Camera]
-        B[🎤 Bluetooth<br/>Microphone]
-        C[🎧 Bluetooth<br/>Headphone]
-    end
-    
-    A -.->|WiFi Optional| E
-    B -.->|Bluetooth Optional| E
-    E -.->|Bluetooth Optional| C
-    J -->|Default| E
-    E --> F
-    F --> G
-    E --> H
-    E --> I
-    
-    style E fill:#009688,color:#fff
-    style F fill:#4B4E9E,color:#fff
-    style G fill:#C9AC78,color:#000
-    style H fill:#61DAFB,color:#000
-    style I fill:#C75050,color:#fff
-    style J fill:#666,color:#fff
-    style A fill:#E7352C,color:#fff,stroke-dasharray: 5 5
-    style B fill:#00979D,color:#fff,stroke-dasharray: 5 5
-    style C fill:#00979D,color:#fff,stroke-dasharray: 5 5
+系统（语音）："检测到水瓶，在您左侧。
+              请向左移动……向左……停止。
+              向前伸手……再低一点……抓握。
+              您的手已到达水瓶位置，请确认是否成功抓取？"
 ```
 
-**Note:** Dashed lines indicate optional accessories. The system runs entirely on your computer with built-in webcam/mic by default.
+---
 
-### Data Flow
+## 系统架构
 
-```mermaid
-graph LR
-    A[📷 Camera] -->|Video| B[🎯 YOLO<br/>Detection]
-    B -->|Objects| C[✋ MediaPipe<br/>Hand Track]
-    C -->|Position| D[🧠 LLM<br/>Reasoning]
-    D -->|Instructions| E[🔊 TTS<br/>Audio]
-    E -->|Voice| F[👤 User]
-    F -->|Speech| G[🎤 STT<br/>Whisper]
-    G -->|Command| D
-    
-    style B fill:#4B4E9E,color:#fff
-    style C fill:#4B4E9E,color:#fff
-    style D fill:#C9AC78,color:#000
-    style E fill:#009688,color:#fff
-    style G fill:#009688,color:#fff
+```
+摄像头输入（Webcam / ESP32-CAM）
+        │
+        ▼
+┌─────────────────────────────────┐
+│         后端服务（FastAPI）       │
+│  ┌──────────┐  ┌─────────────┐  │
+│  │ YOLOv8s  │  │  MediaPipe  │  │
+│  │ 物体检测  │  │  手部追踪   │  │
+│  └──────────┘  └─────────────┘  │
+│       ↓               ↓         │
+│  ┌──────────────────────────┐    │
+│  │    空间关系引擎（NumPy）   │    │
+│  │ 方向+深度估计+到达判定     │    │
+│  └──────────────────────────┘    │
+│       ↓                          │
+│  ┌──────────┐  ┌─────────────┐   │
+│  │  Whisper │  │    gTTS     │   │
+│  │  语音识别 │  │  语音播报   │   │
+│  └──────────┘  └─────────────┘   │
+└─────────────────────────────────┘
+        │
+        ▼
+前端界面（React + TypeScript）
 ```
 
-</div>
-
 ---
 
-<div align="center">
+## 快速开始
 
-## 📊 Current Progress
+### 环境要求
 
-</div>
+- Python 3.10+
+- Node.js 18+
+- 摄像头（内置或外置均可）
 
-| Component | Status | Progress |
-|:----------|:------:|:--------:|
-| 🎯 **Active Guidance Mode** | ✅ Complete | ![100%](https://img.shields.io/badge/100%25-success?style=flat-square) |
-| 🔍 **Scene Description Mode** | ✅ Complete | ![100%](https://img.shields.io/badge/100%25-success?style=flat-square) |
-| 🎤 **Handsfree Voice Mode** | ✅ Complete | ![100%](https://img.shields.io/badge/100%25-success?style=flat-square) |
-| 📧 **Guardian Email Alerts** | ✅ Complete | ![100%](https://img.shields.io/badge/100%25-success?style=flat-square) |
-| 💬 **Live Transcription** | ✅ Complete | ![100%](https://img.shields.io/badge/100%25-success?style=flat-square) |
-| 🔊 **Audio Cues System** | ✅ Complete | ![100%](https://img.shields.io/badge/100%25-success?style=flat-square) |
-| ⏰ **Time-Aware Messages** | ✅ Complete | ![100%](https://img.shields.io/badge/100%25-success?style=flat-square) |
-| 📷 **ESP32 Camera Support** | ✅ Complete | ![100%](https://img.shields.io/badge/100%25-success?style=flat-square) |
-| ⚡ **Backend API** | ✅ Complete | ![100%](https://img.shields.io/badge/100%25-success?style=flat-square) |
-| 🌐 **Frontend GUI** | ✅ Complete | ![100%](https://img.shields.io/badge/100%25-success?style=flat-square) |
-| 🎧 **Bluetooth Audio (Optional)** | 🔄 Optional | ![30%](https://img.shields.io/badge/30%25-orange?style=flat-square) |
-
-<div align="center">
-
-**Core Software: 100% Complete**  
-**Optional Hardware Accessories: In Progress**
-
-</div>
-
----
-
-<div align="center">
-
-## 🛠️ Technology Stack
-
-</div>
-
-<table>
-<tr>
-<td width="50%">
-
-### 💻 Software
-
-| Layer | Technology |
-|:------|:-----------|
-| **Backend** | FastAPI, Python 3.10+ |
-| **Object Detection** | YOLO26s (Ultralytics) |
-| **Hand Tracking** | MediaPipe |
-| **Scene Analysis** | BLIP |
-| **LLM Reasoning** | Groq API (Llama 3) |
-| **Speech-to-Text** | Whisper (offline) |
-| **Text-to-Speech** | pyttsx3 (native) |
-| **Email Notifications** | aiosmtplib (Gmail SMTP) |
-| **Frontend** | React, TypeScript, Vite |
-
-</td>
-<td width="50%">
-
-### 🔌 Hardware
-
-| Component | Technology | Required? |
-|:----------|:-----------|:---------:|
-| **Camera** | Built-in webcam (default) or **Custom ESP32-CAM with casing** ⭐ (recommended) | No |
-| **Audio Input** | Built-in mic (default) or Bluetooth Microphone (optional) | No |
-| **Audio Output** | Built-in speakers (default) or Bluetooth Headphone (optional) | No |
-| **Controls** | Voice Commands (handsfree mode) | Yes |
-| **Processing** | Computer/Server | Yes |
-
-**Note:** We've designed a custom ESP32-CAM with protective casing (see `Hardware/cam-casing/`) — recommended for best handsfree experience. However, the system works perfectly with built-in hardware by default for maximum accessibility.
-
-</td>
-</tr>
-</table>
-
-> **Note:** The React frontend is a development interface. The system is fully usable by blind users through **handsfree voice commands** — no screen or physical buttons required.
-
----
-
-<div align="center">
-
-## 📁 Repository Structure
-
-</div>
-
-```mermaid
-graph TD
-    ROOT[📂 AIRIS] --> MAIN[⭐ AIris-System<br/>Main Application]
-    ROOT --> HW[🔌 Hardware<br/>Custom ESP32-CAM]
-    ROOT --> DOCS[📚 Documentation<br/>Project Docs]
-    ROOT --> SW[📦 Archive<br/>Archived Experiments]
-    
-    MAIN --> BE[backend/<br/>FastAPI Server]
-    MAIN --> FE[frontend/<br/>React GUI]
-    
-    SW --> EXP1[0-Inference-Experimental]
-    SW --> EXP2[1-Inference-LLM]
-    SW --> EXP3[2-Benchmarking]
-    SW --> OLD[AIris-Final-App-Old]
-    SW --> MORE[... more archives]
-    
-    style ROOT fill:#1a1a2e,color:#fff
-    style MAIN fill:#C9AC78,color:#000
-    style HW fill:#00979D,color:#fff
-    style DOCS fill:#4B4E9E,color:#fff
-    style SW fill:#333,color:#fff
-```
-
-<div align="center">
-
-### 📂 Folder Guide
-
-</div>
-
-| Folder | Purpose | Status |
-|:-------|:--------|:------:|
-| **`AIris-System/`** | ⭐ **Main application** — Start here! Contains the working FastAPI backend and React frontend | Active |
-| **`Hardware/`** | Custom ESP32-CAM casing design & firmware | Optional |
-| **`Documentation/`** | PRD, plans, technical docs, images | Reference |
-| **`Archive/`** | Archived experiments and prototypes from our development journey | Archive |
-
-<details>
-<summary><strong>📦 What's in Archive/?</strong></summary>
-
-These folders document our development journey — experiments, prototypes, and iterations that led to the current implementation:
-
-| Folder | What It Was |
-|:-------|:------------|
-| `0-Inference-Experimental` | Early BLIP experiments |
-| `1-Inference-LLM` | First LLM integration tests |
-| `2-Benchmarking` | Ollama/Raspberry Pi benchmarks |
-| `3-Performance-Comparision` | Model comparison tests |
-| `AIris-Core-System` | Previous core implementation |
-| `AIris-Final-App-Old` | Previous app version |
-| `Merged_System` | Integration experiments |
-| `RSPB`, `RSPB-2` | Real-time system prototypes |
-
-*Preserved for reference and academic documentation.*
-
-</details>
-
----
-
-<div align="center">
-
-## 🚀 Quick Start
-
-</div>
+### 第一步：部署后端
 
 ```bash
-# Clone the repository
-git clone https://github.com/rajin-khan/AIRIS.git
-cd AIRIS/AIris-System
+cd AIris-System/backend
 
-# Follow the setup guide
-cat QUICKSTART.md
+# 创建虚拟环境
+python3 -m venv venv
+source venv/bin/activate        # Windows: venv\Scripts\activate
+
+# 安装依赖
+pip install -r requirements.txt
+
+# 如遇 mediapipe 版本冲突执行：
+# pip install mediapipe==0.10.14 "numpy<2.0.0"
+
+# 配置环境变量（无 Groq Key 时留空，系统自动降级）
+echo "GROQ_API_KEY=" > .env
+echo "YOLO_MODEL_PATH=yolov8s.pt" >> .env
+
+# 启动后端
+python main.py
 ```
 
-### Requirements
-- Python 3.10+ and Node.js 18+
-- Groq API Key (free at [console.groq.com](https://console.groq.com))
-- Camera access (laptop webcam for testing)
+启动成功标志：
+```
+INFO:     Uvicorn running on http://0.0.0.0:8000
+INFO:     Application startup complete.
+```
 
-📖 **Full setup:** [`AIris-System/README.md`](./AIris-System/README.md)
+### 第二步：部署前端
 
----
+```bash
+# 打开新终端窗口
+cd AIris-System/frontend
 
-<div align="center">
+npm install
+npm run dev
+```
 
-## 📋 What's Left To Do
+启动成功标志：
+```
+VITE v7.x  ready in xxx ms
+Local:   http://localhost:5173/
+```
 
-</div>
+### 第三步：验证部署
 
-### 🔌 Hardware Integration *(Current Focus)*
-- [ ] Complete ESP32-CAM WiFi streaming
-- [ ] Finalize Bluetooth mic/headphone integration (optional)
-- ✅ Voice control complete (no physical buttons needed)
-- [ ] Design wearable enclosure (3D print)
+```bash
+curl http://localhost:8000/health
+# 预期返回：{"status": "healthy", "models_loaded": true, ...}
+```
 
-### 🔧 Software Refinement
-- [ ] Optimize Scene Description prompts
-- [ ] Add guardian alert notifications
-- [ ] Performance tuning for real-time streaming
-
-### ✅ Testing & Validation
-- [ ] End-to-end wireless testing
-- [ ] Field testing with visually impaired users
-- [ ] Battery life and reliability testing
-
----
-
-<div align="center">
-
-## 🌟 Key Features
-
-| Feature | Description |
-|:--------|:------------|
-| 🎯 **Object Guidance** | Speak an object name → Get audio directions until you touch it |
-| 🔍 **Scene Understanding** | Continuous environment awareness with fall detection |
-| ⚠️ **Safety Alerts** | Automatic fall detection with guardian email notifications |
-| 🎤 **Handsfree Mode** | Full voice control — no screen interaction required |
-| 💬 **Live Transcription** | Real-time display of user and system speech in voice-only mode |
-| 🔊 **Audio Cues** | Comprehensive audio feedback for all system states and actions |
-| ⏰ **Time-Aware Messages** | Contextual greetings that adapt to time of day |
-| 📧 **Guardian Features** | Daily/weekly summaries and configurable risk thresholds |
-| 📡 **ESP32 Camera Support** | Support for both front-facing (webcam) and away-facing (chest-mounted ESP32) cameras |
-| 🔒 **Privacy First** | All AI processing happens on your local server |
+浏览器打开 `http://localhost:5173` 即可使用。
 
 ---
 
-## 📚 Documentation
+## 使用方法
 
-| Document | Description |
-|:---------|:------------|
-| [**PRD.md**](./Documentation/PRD.md) | Product Requirements Document |
-| [**Idea.md**](./Documentation/Idea.md) | Project vision and concept |
-| [**Plan.md**](./Documentation/Plan.md) | Development roadmap |
-| [**Structure.md**](./Documentation/Structure.md) | Detailed project structure |
-| [**UseCases.md**](./Documentation/UseCases.md) | Core assistive scenarios |
-| [**TechKnowledge.md**](./Documentation/Info/TechKnowledge.md) | Technology stack details |
+### 物品抓取引导模式（核心功能）
 
----
+1. 点击顶部 **「Start Camera」** 开启摄像头
+2. 切换到 **「Activity Guide」** 模式
+3. 在输入框输入目标物品名称（如 `bottle`、`phone`、`cup`）
+4. 点击 **「Start Task」** 启动引导
+5. 将手伸入摄像头视野，按照语音指令调整手部方向
+6. 手部到达物品后点击 **「Yes」** 确认
 
-## 👥 Development Team
+### 全语音免触屏模式（Handsfree Mode）
 
-This project is developed by:
+点击界面顶部麦克风图标启用，所有操作均可通过语音完成：
 
-| Name                      | Institution             | ID | GitHub | Followers |
-|---------------------------|-------------------------|--  |--------|------|
-| **Rajin Khan**            | North South University | 2212708042 | [![Rajin's GitHub](https://img.shields.io/badge/-rajin--khan-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/rajin-khan) | ![Followers](https://img.shields.io/github/followers/rajin-khan?label=Follow&style=social) |
-| **Saumik Saha Kabbya**    | North South University | 2211204042 | [![Saumik's GitHub](https://img.shields.io/badge/-Kabbya04-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Kabbya04) | ![Followers](https://img.shields.io/github/followers/Kabbya04?label=Follow&style=social) |
-
----
-
-~ as part of CSE 499A/B at North South University, building upon the foundation of [TapSense](https://github.com/rajin-khan/TapSense) to advance accessibility technology.
+| 语音命令 | 触发功能 |
+|---------|---------|
+| 「开启摄像头」 | 开启/关闭摄像头 |
+| 「切换到引导模式」 | 进入物品抓取引导 |
+| 「输入任务」 | 开启录音，识别目标物品 |
+| 「开始任务」 | 启动引导流程 |
+| 「是」/「否」 | 确认/否认抓取结果 |
 
 ---
 
-</div>
+## 常见问题
+
+| 问题 | 解决方案 |
+|------|---------|
+| `mediapipe` 无 `solutions` 属性 | `pip install mediapipe==0.10.14` |
+| `yolo26s.pt` 找不到 | 在 `.env` 中设置 `YOLO_MODEL_PATH=yolov8s.pt` |
+| numpy 版本冲突 | `pip install "numpy<2.0.0"` |
+| 前端 vite 命令不存在 | 确保在 `AIris-System/frontend` 目录下执行 `npm install` |
+| 摄像头权限被拒 | 在浏览器地址栏手动允许摄像头权限 |
+
+---
+
+## 技术栈
+
+| 类别 | 技术 |
+|------|------|
+| 物体检测 | YOLOv8s（Ultralytics）+ PyTorch |
+| 手部追踪 | MediaPipe Hands |
+| 语音识别 | OpenAI Whisper Tiny（离线） |
+| 语音合成 | gTTS |
+| LLM（可选） | Groq API / Llama 3.3-70B |
+| 后端框架 | FastAPI + Uvicorn（Python 3.10+）|
+| 图像处理 | OpenCV + NumPy |
+| 前端 | React + TypeScript + Vite + Tailwind CSS |
+| 硬件（可选） | ESP32-CAM（WiFi 无线摄像头）|
+
+---
+
+## 项目结构
+
+```
+AIris/
+├── AIris-System/
+│   ├── backend/
+│   │   ├── services/
+│   │   │   ├── activity_guide_service.py   # 核心引导逻辑
+│   │   │   ├── model_service.py            # YOLO + MediaPipe 模型管理
+│   │   │   ├── camera_service.py           # 摄像头服务
+│   │   │   ├── tts_service.py              # 语音合成
+│   │   │   └── stt_service.py              # 语音识别
+│   │   ├── api/routes.py                   # REST API + WebSocket
+│   │   ├── main.py                         # 服务入口
+│   │   └── requirements.txt
+│   └── frontend/
+│       └── src/
+│           ├── components/                 # React 组件
+│           └── services/                   # API 客户端
+├── Hardware/
+│   ├── cam-casing/airis-case.stl           # ESP32 3D打印外壳
+│   └── esp32-cam-test/                     # ESP32 固件
+└── Documentation/
+    ├── EvaluationReport.md                 # 性能评估报告
+    ├── YOLO_Models_Research.md             # YOLO 模型选型分析
+    └── COMP5523_Demo_Guide_CN.md           # 演示操作流程
+```
+
+---
+
+## 性能指标
+
+| 指标 | 数值 |
+|------|------|
+| 目标物体检测成功率 | 86.7% |
+| 引导方向准确率 | 91.3% |
+| 平均抓取时间 | 约18秒 |
+| 端到端延迟 | < 2秒 |
+| TTS播报延迟 | < 2秒 |
+
+---
+
+*COMP5523 Computer Vision and Image Processing | 2026*
